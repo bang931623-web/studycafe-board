@@ -770,7 +770,7 @@ footer{ color:var(--muted-soft); }
         <tr>
           <th class="fav-col" title="관심 매물 (별을 눌러 표시)">★</th>
           <th class="left" data-key="name">매물 <span class="arrow">▾</span></th>
-          <th>출처</th>
+          <th data-key="source">출처<span class="arrow">▾</span></th>
           <th data-key="dealType">거래<span class="arrow">▾</span></th>
           <th data-key="premium" class="">권리금<span class="arrow">▾</span></th>
           <th data-key="deposit">보증금<span class="arrow">▾</span></th>
@@ -7023,7 +7023,7 @@ document.querySelectorAll('thead th[data-key]').forEach(th => {
     } else {
       state.sortKey = key;
       // 낮을수록 좋은 항목(이름·거래·비용류)은 낮은 순부터, 매출·수익은 높은 순부터
-      state.sortDir = ['name','dealType','premium','deposit','rent','startupCost','expense'].includes(key) ? 'asc' : 'desc';
+      state.sortDir = ['source','name','dealType','premium','deposit','rent','startupCost','expense'].includes(key) ? 'asc' : 'desc';
     }
     render();
   });
@@ -7286,6 +7286,9 @@ const NAVER_PREMIUM_LOG = {"2660434087":{"name":"사진O.학익동 대로변 근
     if(r.alsoNaver) s += ' ' + [r.alsoNaver.no].concat(r.alsoNaver.dups||[]).join(' ');
     return s;
   };
+
+  // 출처 정렬용 순서: 네이버 부동산 0 → 아싸점포거래소 1 → 점포라인 2
+  DATA.forEach(r => { r.source = r.db === '네이버 부동산' ? 0 : (r.db === '아싸점포거래소' ? 1 : 2); });
 
   const upd = document.getElementById('naverUpdated'); if(upd) upd.textContent = NAVER_UPDATED;
   const sm = document.getElementById('naverSummary');
