@@ -740,12 +740,12 @@ footer{ color:var(--muted-soft); }
     <label class="toggle" style="font-weight:600;color:var(--ink)"><input type="checkbox" id="favToggle"><span style="color:#E0A100">★</span> 관심 매물만 보기<span id="favCount" class="num" style="color:var(--muted-soft);font-size:12px"></span></label>
     <label class="toggle"><input type="checkbox" id="memoToggle">메모 있는 매물만 보기</label>
     <select id="paybackFilter" class="range-select">
-      <option value="all">회수기간 전체</option>
-      <option value="lte12">~12개월</option>
-      <option value="13-24">13~24개월</option>
-      <option value="25-36">25~36개월</option>
-      <option value="37-60">37~60개월</option>
-      <option value="gt60">60개월 초과</option>
+      <option value="all">권리금/월수익 전체</option>
+      <option value="lte10">~10배</option>
+      <option value="10-20">10~20배</option>
+      <option value="20-30">20~30배</option>
+      <option value="gt30">30배 이상</option>
+      <option value="none">계산 불가</option>
     </select>
     <select id="expenseFilter" class="range-select">
       <option value="all">경비합계 전체</option>
@@ -779,7 +779,7 @@ footer{ color:var(--muted-soft); }
           <th data-key="revenue">월매출<span class="arrow">▾</span></th>
           <th data-key="expense">경비합계<span class="arrow">▾</span></th>
           <th data-key="profit" class="sorted">월수익<span class="arrow">▾</span></th>
-          <th data-key="paybackPeriod" class="">회수기간<span class="arrow">▾</span></th>
+          <th data-key="premMult" class="" title="권리금 ÷ 월 순수익(배). 20 이하 초록 · 20~30 주황 · 30 이상 빨강">권리금/월수익(배)<span class="arrow">▾</span></th>
           <th>링크</th>
           <th>메모</th>
         </tr>
@@ -6630,7 +6630,7 @@ function renderBars(){
       const wasSelected = state.region === r;
       state.region = wasSelected ? null : r;
       if(!wasSelected){
-        state.sortKey = 'paybackPeriod';
+        state.sortKey = 'premMult';
         state.sortDir = 'asc';
         state.userSorted = false;
       }
@@ -6650,14 +6650,14 @@ function siteListingNo(r){
 
 function matchesPaybackFilter(r){
   if(state.paybackFilter === 'all') return true;
-  const m = paybackMonths(r.paybackPeriod);
-  if(m === null) return false;
+  const m = r.premMult;
+  if(state.paybackFilter === 'none') return m === null || m === undefined;
+  if(m === null || m === undefined) return false;
   switch(state.paybackFilter){
-    case 'lte12': return m <= 12;
-    case '13-24': return m > 12 && m <= 24;
-    case '25-36': return m > 24 && m <= 36;
-    case '37-60': return m > 36 && m <= 60;
-    case 'gt60': return m > 60;
+    case 'lte10': return m <= 10;
+    case '10-20': return m > 10 && m <= 20;
+    case '20-30': return m > 20 && m < 30;
+    case 'gt30': return m >= 30;
     default: return true;
   }
 }
@@ -6935,7 +6935,7 @@ function renderTable(rows){
       <td class="num">${fmt(r.revenue)}</td>
       <td class="num">${fmt(r.expense)}</td>
       <td>${profitPill(r.revenue, r.profit)}</td>
-      <td class="num" style="font-size:12px;color:var(--muted)">${r.paybackPeriod||'—'}</td>
+      <td class="num">${multCell(r)}</td>
       <td>${linkIcons(r)}</td>
       <td>${memoButton(r)}</td>
     </tr>
@@ -7023,7 +7023,7 @@ document.querySelectorAll('thead th[data-key]').forEach(th => {
     } else {
       state.sortKey = key;
       // 낮을수록 좋은 항목(이름·거래·비용류)은 낮은 순부터, 매출·수익은 높은 순부터
-      state.sortDir = ['source','name','dealType','premium','deposit','rent','startupCost','expense'].includes(key) ? 'asc' : 'desc';
+      state.sortDir = ['source','name','dealType','premium','deposit','rent','startupCost','expense','premMult'].includes(key) ? 'asc' : 'desc';
     }
     render();
   });
@@ -7444,6 +7444,26 @@ const NAVER_PREMIUM_LOG = {"2660434087":{"name":"사진O.학익동 대로변 근
   document.head.appendChild(st);
 })();
 /* ===== /겹치는 매물 묶기 ===== */
+/* ===== 권리금/월수익 배수 (자동 생성: scripts/12_multiple.mjs — 직접 고치지 말 것) =====
+   권리금 ÷ 월 순수익. 월 순수익이 없거나 0 이하면 계산 불가(—). 20 이하 초록, 20 초과~30 미만 주황, 30 이상 빨강. */
+(function premiumMultiple(){
+  DATA.forEach(r => { r.premMult = (typeof r.premium === 'number' && typeof r.profit === 'number' && r.profit > 0) ? Math.round(r.premium / r.profit * 10) / 10 : null; });
+  window.multCell = function(r){
+    const m = r.premMult;
+    if(m === null || m === undefined) return '<span style="color:var(--muted-soft)">—</span>';
+    const c = m >= 30 ? 'm-red' : (m > 20 ? 'm-orange' : 'm-green');
+    return '<span class="mult-pill ' + c + '" title="권리금 ' + fmt(r.premium) + ' ÷ 월수익 ' + fmt(r.profit) + '">' + (Number.isInteger(m) ? m : m.toFixed(1)) + '</span>';
+  };
+  const st = document.createElement('style');
+  st.textContent = '.mult-pill{display:inline-block;min-width:38px;text-align:center;padding:3px 9px;border-radius:100px;font-family:"IBM Plex Mono",monospace;font-size:12.5px;font-weight:700}'
+    + '.mult-pill.m-green{background:var(--profit-soft);color:var(--profit)}'
+    + '.mult-pill.m-orange{background:#FDEBD3;color:#B85F00}'
+    + '.mult-pill.m-red{background:var(--loss-soft);color:var(--loss)}'
+    + '@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .mult-pill.m-orange{background:rgba(240,160,70,.16);color:#F5A84F}}'
+    + ':root[data-theme="dark"] .mult-pill.m-orange{background:rgba(240,160,70,.16);color:#F5A84F}';
+  document.head.appendChild(st);
+})();
+/* ===== /권리금/월수익 배수 ===== */
 render();
 </script>
 
